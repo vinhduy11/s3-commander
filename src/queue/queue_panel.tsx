@@ -36,6 +36,10 @@ async function runAction(action: JobAction, jobId: string): Promise<void> {
   useQueueStore.getState().remove(jobId);
 }
 
+async function clearFinished(jobs: QueueJob[]): Promise<void> {
+  await Promise.all(jobs.filter((job) => isFinished(job.snapshot.state)).map((job) => runAction("dismiss", job.snapshot.id)));
+}
+
 function FailureList({ job }: { job: QueueJob }) {
   const { failures, failures_total: total } = job.snapshot;
   return (
@@ -119,6 +123,11 @@ export function TransferQueuePanel() {
       </button>
       {expanded && (
         <div id="queue-body" className="queue-body" role="list">
+          {jobs.some((job) => isFinished(job.snapshot.state)) && (
+            <div className="queue-toolbar">
+              <button type="button" onClick={() => void clearFinished(jobs)}>Clear finished</button>
+            </div>
+          )}
           {jobs.length === 0 && <div className="queue-empty muted">No transfers.</div>}
           {jobs.map((job) => <JobRow key={job.snapshot.id} job={job} />)}
         </div>

@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.2]
+
+### Added
+- Transfers panel: a "Clear finished" button dismisses every done, failed and cancelled job at once (running and queued jobs stay).
+
 ## [1.0.1]
 
 ### Fixed

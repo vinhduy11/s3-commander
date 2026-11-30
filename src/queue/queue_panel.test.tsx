@@ -127,6 +127,21 @@ describe("a row", () => {
     expect(useToast.getState()).toMatchObject({ ok: false, message: expect.stringContaining("could not abort the incomplete upload u1") });
   });
 
+  it("Clear finished dismisses every finished job and keeps the running and queued ones", async () => {
+    vi.mocked(queueApi.transferDismiss).mockResolvedValue(undefined);
+    show(snapshot({ id: "d", state: "done" }), snapshot({ id: "f", state: "failed" }), snapshot({ id: "c", state: "cancelled" }), snapshot({ id: "run", state: "running" }), snapshot({ id: "q", state: "queued" }));
+    expand();
+    await act(async () => press("Clear finished"));
+    expect(vi.mocked(queueApi.transferDismiss).mock.calls.map(([id]) => id).sort()).toEqual(["c", "d", "f"]);
+    expect(useQueueStore.getState().jobs.map((entry) => entry.snapshot.id)).toEqual(["run", "q"]);
+  });
+
+  it("Clear finished is not offered while nothing has finished", () => {
+    show(snapshot({ id: "run", state: "running" }));
+    expand();
+    expect(Array.from(host.querySelectorAll("button")).some((button) => button.textContent === "Clear finished")).toBe(false);
+  });
+
   it("lists per-item failures behind an expander and shows the job message", () => {
     show(
       snapshot({
