@@ -728,6 +728,8 @@ mod tests {
         assert!(json.get("too_large_count").is_none(), "{json}");
     }
 
+    // A 5 TiB sparse file needs a file system with sparse files; NTFS reports "not enough space".
+    #[cfg(unix)]
     #[tokio::test]
     async fn an_upload_above_5_tib_fails_that_item_with_a_clear_message_and_keeps_the_source() {
         let root = tempfile::tempdir().unwrap();

@@ -623,6 +623,8 @@ mod tests {
         assert!(!err.is_cancelled());
     }
 
+    // A 5 TiB sparse file needs a file system with sparse files; NTFS reports "not enough space".
+    #[cfg(unix)]
     #[tokio::test]
     async fn above_5_tib_is_refused_before_any_request() {
         let dir = tempfile::tempdir().unwrap();

@@ -112,9 +112,10 @@ pub struct ProgressEvent {
     pub job_bytes_total: u64,
 }
 
-/// The last path segment of an item label (`/a/b.txt`, `bucket/a/b.txt`).
+/// The last path segment of an item label (`/a/b.txt`, `bucket/a/b.txt`, and `C:\a\b.txt` on Windows).
 fn short_name(label: &str) -> &str {
-    label.trim_end_matches('/').rsplit('/').next().unwrap_or(label)
+    let separator = |c: char| c == '/' || (cfg!(windows) && c == '\\');
+    label.trim_end_matches(separator).rsplit(separator).next().unwrap_or(label)
 }
 
 impl JobModel {
@@ -355,6 +356,15 @@ pub fn job_title(request: &TransferRequest) -> String {
 mod tests {
     use super::*;
     use crate::transfer_plan::{Location, Mode, TopItem, TransferRequest};
+
+    #[test]
+    fn short_name_is_the_last_segment_of_a_path_or_a_bucket_key() {
+        assert_eq!(short_name("/a/b.txt"), "b.txt");
+        assert_eq!(short_name("bucket/a/dir/"), "dir");
+        if cfg!(windows) {
+            assert_eq!(short_name(r"C:\a\b.txt"), "b.txt");
+        }
+    }
 
     fn model_with(items: &[(&str, u64)]) -> JobModel {
         let mut model = JobModel::new("j1".into(), "Upload".into());
