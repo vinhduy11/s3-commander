@@ -3,6 +3,7 @@
 // testable without React. Same dialog rules as ops_flow: nothing opens while another dialog is up.
 
 import { useBrowseStore, type Side } from "../browse/browse_store";
+import { baseName, dirName, joinLocal } from "../browse/local_path";
 import { formatSize, childPath } from "../browse/navigation";
 import { openPath } from "../browse/panel_loader";
 import { useOpsStore } from "../ops/ops_store";
@@ -143,7 +144,7 @@ async function markSaved(before: ViewerSession, text: string, stamp: string, sou
 }
 
 const dirOf = (source: ViewerSession["source"]) =>
-  source.kind === "local" ? { kind: "local" as const, path: source.path.slice(0, source.path.lastIndexOf("/")) || "/" } : { kind: "bucket" as const, bucket: source.bucket, path: source.key.slice(0, source.key.lastIndexOf("/") + 1) };
+  source.kind === "local" ? { kind: "local" as const, path: dirName(source.path) } : { kind: "bucket" as const, bucket: source.bucket, path: source.key.slice(0, source.key.lastIndexOf("/") + 1) };
 
 /** Reload every panel that shows the folder the file was in or went to. */
 async function refreshAround(...sources: ViewerSession["source"][]): Promise<void> {
@@ -162,14 +163,14 @@ export async function startSaveAsCopy(): Promise<void> {
   const current = session();
   if (!current) return;
   if (current.source.kind === "bucket") return patch({ guard: "copy-name", error: "" });
-  const path = await chooseCopyPath(`${dirOf(current.source).path.replace(/\/$/, "")}/${copyName(current.name)}`);
+  const path = await chooseCopyPath(joinLocal(dirOf(current.source).path, copyName(current.name)));
   if (!path) return;
   const text = current.text;
   patch({ saving: true, error: "" });
   try {
     const outcome = await localTextSave(path, text, current.bom, null);
     if (outcome.status !== "saved") return patch({ saving: false, error: "The copy could not be saved." });
-    await markSaved(current, text, outcome.stamp, { kind: "local", path }, "Saved a copy", path.slice(path.lastIndexOf("/") + 1));
+    await markSaved(current, text, outcome.stamp, { kind: "local", path }, "Saved a copy", baseName(path));
   } catch (err) {
     patch({ saving: false, error: String(err) });
   }

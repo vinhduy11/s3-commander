@@ -36,6 +36,7 @@
 │       ├── selection_flow.ts      # opens the "Select by pattern" dialog (keys + and -, context menu)
 │       ├── rubber_band.ts         # hook: rubber-band selection from empty list space (pointer capture, auto-scroll, Esc cancels)
 │       ├── navigation.ts          # pure path, row and formatting helpers
+│       ├── local_path.ts          # Local path helpers for Unix and Windows drive paths
 │       ├── sort.ts                # pure comparator (name, ext, size, date; folders first; natural order) and header-click cycle
 │       ├── panel_split.ts         # pure split rules (clamp, keyboard step, pointer to ratio) and guarded localStorage load/save
 │       ├── panel_splitter.tsx     # the draggable, keyboard-operable divider between the panels (role=separator)

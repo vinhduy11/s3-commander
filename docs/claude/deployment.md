@@ -24,6 +24,13 @@ A signed, stable app identity also makes the macOS Keychain prompt for "Remember
 
 An unsigned (or not notarized) build downloaded from the internet is quarantined and Gatekeeper warns that the app is damaged or from an unidentified developer. Workarounds for trusted recipients: right-click the app, Open, confirm; or remove the quarantine attribute: `xattr -dr com.apple.quarantine /Applications/<productName>.app`. Not a fix for distribution; sign and notarize for that.
 
+## Windows
+
+- Bundles: NSIS `.exe` and `.msi`, built on `windows-latest` (`--bundles nsis,msi`). **Unverified: nobody has run the Windows build on a real machine.** CI only proves it compiles and the tests pass there.
+- Not code signed: SmartScreen shows "Windows protected your PC" on the first launch (More info, Run anyway). Fix for distribution: a code-signing certificate.
+- Local paths: the app accepts `C:\...`, `C:/...` and `file:///C:/...`; the home directory comes from `HOME` or `USERPROFILE`. Known limits: no drive list (type `D:\` in the path field to switch drive), no UNC (`\\server\share`) paths.
+- "Remember on this device" uses Windows Credential Manager through the `keyring` crate. **Unverified.**
+
 ## Linux
 
 - Build prerequisites for Tauri 2 (Debian/Ubuntu names, **to verify on a Linux machine, not tested here**): `libwebkit2gtk-4.1-dev`, `build-essential`, `curl`, `wget`, `file`, `libxdo-dev`, `libssl-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev`; plus Node.js and a Rust toolchain. Other distributions have equivalent packages (WebKitGTK 4.1, GTK 3, librsvg, OpenSSL headers).
@@ -32,14 +39,14 @@ An unsigned (or not notarized) build downloaded from the internet is quarantined
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every push to `main` and on pull requests: a `versions` job (the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` must be equal) and a `test` job on `macos-latest` and `ubuntu-22.04` (fail-fast off): Linux system packages (Linux only), `npm ci`, `npm test`, `npm run build`, then `cargo test` and `cargo check` in `src-tauri`. It uses no secrets, and the tests use fakes and tempdirs and never touch a keychain, network or S3. **Not run on GitHub yet** (written and YAML-checked locally only).
+`.github/workflows/ci.yml` runs on every push to `main` and on pull requests: a `versions` job (the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json` must be equal) and a `test` job on `macos-latest`, `ubuntu-22.04` and `windows-latest` (fail-fast off): Linux system packages (Linux only), `npm ci`, `npm test`, `npm run build`, then `cargo test` and `cargo check` in `src-tauri`. It uses no secrets, and the tests use fakes and tempdirs and never touch a keychain, network or S3. **Not run on GitHub yet** (written and YAML-checked locally only).
 
 ## Release (GitHub Actions, automatic DMG and updater files)
 
 1. Bump the version in all three places: `package.json`, `src-tauri/Cargo.toml` (then `cargo check` to refresh `Cargo.lock`) and `src-tauri/tauri.conf.json`. CI fails when they differ.
 2. Move the `[Unreleased]` entries of `CHANGELOG.md` under the new version heading and commit.
 3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The identifier `dev.local.s3commander` never changes (it names the keychain item and the app data folder).
-4. `.github/workflows/release.yml` (tags `v*` and manual runs) first checks that the tag equals the `tauri.conf.json` version, then builds with `tauri-apps/tauri-action@v0` on macOS Apple Silicon (`macos-latest`), macOS Intel (`macos-15-intel`, target `x86_64-apple-darwin`) and Linux (`ubuntu-22.04`, `deb` and `appimage`; **Linux is not verified**). It creates and **publishes** a GitHub Release (`releaseDraft: false`) holding the DMGs, the updater archives with their `.sig` signatures and `latest.json`. The builds are NOT code signed or notarized (Apple variables are commented out in the workflow; see the section above).
+4. `.github/workflows/release.yml` (tags `v*` and manual runs) first checks that the tag equals the `tauri.conf.json` version, then builds with `tauri-apps/tauri-action@v0` on macOS Apple Silicon (`macos-latest`), macOS Intel (`macos-15-intel`, target `x86_64-apple-darwin`) Windows (`windows-latest`, `nsis` and `msi`; **Windows is not verified**) and Linux (`ubuntu-22.04`, `deb` and `appimage`; **Linux is not verified**). It creates and **publishes** a GitHub Release (`releaseDraft: false`) holding the DMGs, the updater archives with their `.sig` signatures and `latest.json`. The builds are NOT code signed or notarized (Apple variables are commented out in the workflow; see the section above).
 5. Nothing to click: the release is public as soon as the first job creates it, and the other jobs add their files. If a job fails, the release stays partial (delete it and the tag, fix, tag again); set `releaseDraft: true` to review before publishing. `latest.json` is reachable at `releases/latest/download/latest.json` (the updater endpoint) once the release is published and is the latest one. Until then installed apps see no update.
 
 Repository secrets to create (Settings, Secrets and variables, Actions): `TAURI_SIGNING_PRIVATE_KEY` = the content of the private key file. The key was generated without a password, so leave `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` unset (the workflow passes it as empty). `GITHUB_TOKEN` is provided by GitHub; the release job asks for `contents: write`, everything else for `contents: read`.

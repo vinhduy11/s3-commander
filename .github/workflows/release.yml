@@ -1,5 +1,5 @@
 # Builds the installers for a version tag and publishes a GitHub Release with the updater
-# files (latest.json and the signatures). NOT run on GitHub yet; the Linux jobs are not verified.
+# files (latest.json and the signatures). The Windows and Linux builds are not verified on a real machine.
 # Steps, secrets and key custody: docs/claude/deployment.md.
 name: Release
 
@@ -44,6 +44,10 @@ jobs:
             os: macos-15-intel
             args: --target x86_64-apple-darwin
             rust_targets: x86_64-apple-darwin
+          - name: Windows (not verified)
+            os: windows-latest
+            args: --bundles nsis,msi
+            rust_targets: ""
           - name: Linux (not verified)
             os: ubuntu-22.04
             args: --bundles deb,appimage
@@ -90,7 +94,10 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: S3 Commander v__VERSION__
-          releaseBody: See CHANGELOG.md for the changes in this version.
+          releaseBody: |
+            See CHANGELOG.md for the changes in this version.
+
+            The Windows (.exe, .msi) and Linux (.deb, .AppImage) builds are untested on real machines, and the macOS and Windows builds are not code signed. Please test them and report problems.
           releaseDraft: false
           prerelease: false
           uploadUpdaterJson: true
