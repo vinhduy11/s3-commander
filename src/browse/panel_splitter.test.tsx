@@ -49,7 +49,7 @@ describe("splitter semantics", () => {
     expect(sep().getAttribute("aria-valuemax")).toBe("80");
   });
   it("is hidden in the narrow layout (CSS)", () => {
-    const css: string = readFileSync("src/styles.css", "utf8");
+    const css: string = readFileSync("src/styles.css", "utf8").replace(/\r\n/g, "\n"); // a Windows checkout has CRLF
     const narrow = css.slice(css.indexOf("@media (max-width: 720px) {\n  .panels"));
     expect(narrow).toMatch(/\.panel-splitter\s*\{\s*display:\s*none/);
     expect(narrow).toMatch(/\.panels\s*\{\s*grid-template-columns:\s*1fr/);
