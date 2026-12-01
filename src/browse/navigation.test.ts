@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRows, childPath, parentOf, splitName, formatSize } from "./navigation";
+import { buildRows, childPath, isRoot, parentOf, splitName, formatSize } from "./navigation";
 import type { PanelSource } from "./browse_store";
 
 const local: PanelSource = { kind: "local" };
@@ -42,5 +42,18 @@ describe("display helpers", () => {
     expect(formatSize(512)).toBe("512 B");
     expect(formatSize(2048)).toBe("2.0 KB");
     expect(formatSize(5 * 1024 * 1024)).toBe("5.0 MB");
+  });
+});
+
+describe("Windows local paths", () => {
+  const local = { kind: "local" } as const;
+  it("a drive root is a root", () => {
+    expect(isRoot(local, "C:\\")).toBe(true);
+    expect(parentOf(local, "C:\\")).toBeNull();
+  });
+  it("builds child and parent paths with backslashes", () => {
+    expect(childPath(local, "C:\\", "Users")).toBe("C:\\Users");
+    expect(childPath(local, "C:\\Users", "me")).toBe("C:\\Users\\me");
+    expect(parentOf(local, "C:\\Users")).toEqual({ path: "C:\\", focusName: "Users" });
   });
 });

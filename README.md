@@ -20,7 +20,7 @@
 
 > **macOS first.** The builds are not code signed or notarized yet, so macOS blocks the first launch:
 > right-click the app, choose Open, confirm (or `xattr -dr com.apple.quarantine "/Applications/S3 Commander.app"`).
-> Linux builds exist but are untested. Please [open an issue](https://github.com/vinhduy11/s3-commander/issues) when something breaks.
+> **Windows and Linux builds exist but are untested** (nobody has run them on a real machine yet; Windows is also not code signed, so SmartScreen warns on the first launch: More info, Run anyway). Please test them and [open an issue](https://github.com/vinhduy11/s3-commander/issues) when something breaks.
 
 <p align="center">
   <img src="docs/assets/dual-pane.png" alt="Dual-pane window: a bucket on the left, a local folder on the right, function-key bar below" width="900">
@@ -99,7 +99,7 @@ npm run tauri build    # bundles (.dmg on macOS) in src-tauri/target/release/bun
 ## Releases
 
 Push a tag `vX.Y.Z` that matches the version in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
-GitHub Actions builds the macOS (Apple Silicon and Intel) and Linux bundles and publishes the release with the updater
+GitHub Actions builds the macOS (Apple Silicon and Intel), Windows (.exe, .msi) and Linux bundles and publishes the release with the updater
 files. Steps, secrets and signing: [`docs/claude/deployment.md`](docs/claude/deployment.md). What changed in each
 version: [`CHANGELOG.md`](CHANGELOG.md).
 

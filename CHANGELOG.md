@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [1.1.0]
+
+### Added
+- Windows builds (NSIS `.exe` and `.msi`) in the release workflow, and a Windows job in CI. **Not tested on a real Windows or Linux machine yet**; the Windows build is not code signed.
+- Local paths now work with Windows drives: `C:\...`, `C:/...`, `file:///C:/...`, `~` with a Windows home, `..` stops at the drive root. Home directory from `USERPROFILE` when `HOME` is not set, and the `\\?\` prefix of Windows canonical paths is dropped.
+
 ## [1.0.2]
 
 ### Added

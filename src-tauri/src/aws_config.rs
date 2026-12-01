@@ -118,7 +118,7 @@ pub fn read_profile_at(path: &Path, name: &str) -> Result<AwsProfileSettings, St
 pub fn config_path() -> Option<PathBuf> {
     match std::env::var_os("AWS_CONFIG_FILE").filter(|value| !value.is_empty()) {
         Some(path) => Some(PathBuf::from(path)),
-        None => std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".aws").join("config")),
+        None => crate::local::home_from_env().map(|home| PathBuf::from(home).join(".aws").join("config")),
     }
 }
 

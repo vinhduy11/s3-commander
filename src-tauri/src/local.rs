@@ -53,12 +53,30 @@ pub fn stat_paths(paths: &[String]) -> Result<Vec<DroppedPath>, AppError> {
         .collect()
 }
 
-/// An empty path means the user's home directory (falls back to `/`).
+/// `HOME`, else `USERPROFILE` (Windows); an empty value counts as unset.
+pub(crate) fn pick_home(home: Option<std::ffi::OsString>, userprofile: Option<std::ffi::OsString>) -> Option<std::ffi::OsString> {
+    home.filter(|value| !value.is_empty()).or_else(|| userprofile.filter(|value| !value.is_empty()))
+}
+
+pub(crate) fn home_from_env() -> Option<std::ffi::OsString> {
+    pick_home(std::env::var_os("HOME"), std::env::var_os("USERPROFILE"))
+}
+
+/// An empty path means the user's home directory (falls back to the root).
 pub fn start_dir(path: &str) -> std::path::PathBuf {
     if path.is_empty() {
-        return std::env::var_os("HOME").map(Into::into).unwrap_or_else(|| "/".into());
+        return home_from_env().map(Into::into).unwrap_or_else(|| if cfg!(windows) { "C:\\".into() } else { "/".into() });
     }
     path.into()
+}
+
+/// Windows `canonicalize` returns `\\?\C:\...`; the app shows and compares plain `C:\...`.
+/// A `\\?\UNC\` path is kept as it is (network shares are not supported).
+pub(crate) fn without_verbatim_prefix(path: &str) -> &str {
+    match path.strip_prefix(r"\\?\") {
+        Some(rest) if !rest.starts_with("UNC\\") => rest,
+        _ => path,
+    }
 }
 
 /// The home directory from an environment value; only an absolute, non-empty path counts.
@@ -69,9 +87,9 @@ pub fn home_dir_from(home: Option<std::ffi::OsString>) -> Result<String, AppErro
     }
 }
 
-/// The user's home directory (`HOME`), for `~` in the path field.
+/// The user's home directory (`HOME` or `USERPROFILE`), for `~` in the path field.
 pub fn home_dir() -> Result<String, AppError> {
-    home_dir_from(std::env::var_os("HOME"))
+    home_dir_from(home_from_env())
 }
 
 pub fn list_dir(path: &Path) -> Result<LocalListing, AppError> {
@@ -94,7 +112,7 @@ pub fn list_dir(path: &Path) -> Result<LocalListing, AppError> {
         });
     }
     entries.sort_by_cached_key(|entry| (!entry.is_dir, entry.name.to_lowercase()));
-    Ok(LocalListing { path: resolved.to_string_lossy().into_owned(), entries })
+    Ok(LocalListing { path: without_verbatim_prefix(&resolved.to_string_lossy()).to_owned(), entries })
 }
 
 fn epoch_seconds(time: std::time::SystemTime) -> Option<i64> {
@@ -141,7 +159,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let missing = root.path().join("gone").to_string_lossy().into_owned();
         assert!(stat_paths(&[missing]).is_err());
-        assert!(stat_paths(&["/".to_string()]).is_err());
+        assert!(stat_paths(&[std::path::MAIN_SEPARATOR.to_string()]).is_err());
     }
 
     #[test]
@@ -190,14 +208,29 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::create_dir(dir.path().join("sub")).unwrap();
         let listing = list_dir(&dir.path().join("sub").join("..")).unwrap();
-        assert_eq!(listing.path, dir.path().canonicalize().unwrap().to_string_lossy());
+        assert_eq!(listing.path, without_verbatim_prefix(&dir.path().canonicalize().unwrap().to_string_lossy()));
     }
 
     #[test]
     fn home_dir_is_absolute_and_non_empty() {
-        let home = home_dir_from(Some("/home/me".into())).unwrap();
-        assert_eq!(home, "/home/me");
-        assert!(home_dir().map(|path| path.starts_with('/')).unwrap_or(true));
+        let absolute = std::env::temp_dir().to_string_lossy().into_owned();
+        assert_eq!(home_dir_from(Some(absolute.clone().into())).unwrap(), absolute);
+        assert!(home_dir().map(|path| Path::new(&path).is_absolute()).unwrap_or(true));
+    }
+
+    #[test]
+    fn home_prefers_home_and_falls_back_to_userprofile() {
+        assert_eq!(pick_home(Some("/h".into()), Some("C:\\u".into())), Some("/h".into()));
+        assert_eq!(pick_home(None, Some("C:\\u".into())), Some("C:\\u".into()));
+        assert_eq!(pick_home(Some("".into()), Some("C:\\u".into())), Some("C:\\u".into()));
+        assert_eq!(pick_home(None, None), None);
+    }
+
+    #[test]
+    fn verbatim_prefix_is_dropped_for_drive_paths_only() {
+        assert_eq!(without_verbatim_prefix(r"\\?\C:\Users\me"), r"C:\Users\me");
+        assert_eq!(without_verbatim_prefix(r"\\?\UNC\srv\share"), r"\\?\UNC\srv\share");
+        assert_eq!(without_verbatim_prefix("/home/me"), "/home/me");
     }
 
     #[test]

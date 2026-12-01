@@ -1,7 +1,8 @@
 // Pure helpers for panel paths and rows. Local paths are absolute ("/a/b"); bucket paths are
-// key prefixes ("" for the root, "a/b/" below it). macOS and Linux only, so "/" is the separator.
+// key prefixes ("" for the root, "a/b/" below it). Windows ones start with a drive ("C:\\"); see local_path.ts.
 
 import type { PanelEntry, PanelSource } from "./browse_store";
+import { isLocalRoot, joinLocal, parentLocal } from "./local_path";
 
 export type Row = PanelEntry & { isUp?: boolean };
 
@@ -12,22 +13,21 @@ export const sameSource = (first: PanelSource | null, second: PanelSource | null
   first?.kind === second?.kind && (first?.kind !== "bucket" || first.bucket === (second as typeof first).bucket);
 
 export function isRoot(source: PanelSource, path: string): boolean {
-  return source.kind === "local" ? path === "/" || path === "" : path === "";
+  return source.kind === "local" ? isLocalRoot(path) : path === "";
 }
 
 export function childPath(source: PanelSource, path: string, name: string): string {
   if (source.kind === "bucket") return `${path}${name}/`;
-  return path === "/" ? `/${name}` : `${path}/${name}`;
+  return joinLocal(path, name);
 }
 
 /** Parent path plus the name of the directory we leave (to put the cursor back on it); null at the root. */
 export function parentOf(source: PanelSource, path: string): { path: string; focusName: string } | null {
   if (isRoot(source, path)) return null;
-  const trimmed = source.kind === "bucket" ? path.slice(0, -1) : path;
+  if (source.kind === "local") return parentLocal(path);
+  const trimmed = path.slice(0, -1);
   const cut = trimmed.lastIndexOf("/");
-  const focusName = trimmed.slice(cut + 1);
-  if (source.kind === "bucket") return { path: trimmed.slice(0, cut + 1), focusName };
-  return { path: cut <= 0 ? "/" : trimmed.slice(0, cut), focusName };
+  return { path: trimmed.slice(0, cut + 1), focusName: trimmed.slice(cut + 1) };
 }
 
 /** Rows shown in a panel: a ".." row (unless at the root) followed by the entries. */

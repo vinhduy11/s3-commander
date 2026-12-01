@@ -4,6 +4,7 @@
 // root), relative prefix. `.` and `..` are resolved textually and never climb above the root.
 
 import type { PanelSource } from "./browse_store";
+import { isWindowsPath, splitLocal } from "./local_path";
 
 export type LocationContext = {
   source: PanelSource | null;
@@ -40,7 +41,14 @@ function resolveSegments(parts: string[]): string[] {
   return resolved;
 }
 
-const localTarget = (parts: string[]): LocationTarget => ({ source: LOCAL, path: `/${resolveSegments(parts).join("/")}` });
+/** A first part like "C:" makes a Windows path ("C:\\a\\b", the drive root "C:\\"); otherwise a Unix path. */
+function localTarget(parts: string[]): LocationTarget {
+  if (/^[A-Za-z]:$/.test(parts[0])) {
+    const rest = resolveSegments(parts.slice(1));
+    return { source: LOCAL, path: `${parts[0].toUpperCase()}\\${rest.join("\\")}` };
+  }
+  return { source: LOCAL, path: `/${resolveSegments(parts).join("/")}` };
+}
 
 function bucketTarget(bucket: string, parts: string[]): LocationTarget {
   const segments = resolveSegments(parts);
@@ -55,17 +63,19 @@ function decodeFileUrlPath(raw: string): string {
   }
 }
 
+const isHomePath = (text: string) => text === "~" || text.startsWith("~/") || text.startsWith("~\\");
+
 function parseLocal(text: string, current: LocationContext): LocationTarget | string {
   if (/^file:\/\//i.test(text)) {
-    const rest = text.slice("file://".length);
-    return rest.startsWith("/") ? localTarget(decodeFileUrlPath(rest).split("/")) : "Use file:///absolute/path";
+    const rest = decodeFileUrlPath(text.slice("file://".length)).replace(/^\/(?=[A-Za-z]:)/, "");
+    return rest.startsWith("/") || isWindowsPath(rest) ? localTarget(splitLocal(rest)) : "Use file:///absolute/path";
   }
-  if (text === "~" || text.startsWith("~/")) {
-    return current.home ? localTarget([...current.home.split("/"), ...text.slice(1).split("/")]) : "The home directory is not known";
+  if (isHomePath(text)) {
+    return current.home ? localTarget([...splitLocal(current.home), ...text.slice(1).split(/[\\/]/)]) : "The home directory is not known";
   }
-  if (text.startsWith("/")) return localTarget(text.split("/"));
+  if (text.startsWith("/") || isWindowsPath(text)) return localTarget(splitLocal(text));
   const base = current.source?.kind === "bucket" ? "" : current.path || current.home;
-  return localTarget([...base.split("/"), ...text.split("/")]);
+  return localTarget([...splitLocal(base), ...(isWindowsPath(base) ? text.split(/[\\/]/) : text.split("/"))]);
 }
 
 function parseServer(text: string, current: LocationContext, bucket: string): LocationTarget {
@@ -87,7 +97,7 @@ export function parseLocation(input: string, current: LocationContext): ParseRes
   if (CONTROL_CHARS.test(text)) return failure("Invalid character in the path");
 
   const inBucket = current.source?.kind === "bucket";
-  const goesLocal = /^file:\/\//i.test(text) || text === "~" || text.startsWith("~/");
+  const goesLocal = /^file:\/\//i.test(text) || isHomePath(text) || isWindowsPath(text);
   let target: LocationTarget | string;
   if (/^s3:\/\//i.test(text)) target = parseS3Url(text, current);
   else if (goesLocal || !inBucket) target = parseLocal(text, current);

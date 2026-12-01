@@ -152,3 +152,36 @@ describe("parseLocation, kind switches", () => {
     expect(parseLocation("s3://nope", local()).ok).toBe(false);
   });
 });
+
+describe("parseLocation, Windows paths", () => {
+  const WIN_HOME = "C:\\Users\\me";
+  const win = (path: string) => ({ source: { kind: "local" as const }, path, home: WIN_HOME, buckets: ["alpha"], hasProfile: true });
+  const at = (path: string) => ({ ok: true, switched: false, target: { source: { kind: "local" }, path } });
+
+  it("accepts a drive path with either slash and a trailing separator", () => {
+    expect(parseLocation("D:\\data\\x\\", win("C:\\")) ).toEqual(at("D:\\data\\x"));
+    expect(parseLocation("d:/data", win("C:\\"))).toEqual(at("D:\\data"));
+    expect(parseLocation("D:", win("C:\\"))).toEqual(at("D:\\"));
+  });
+
+  it("resolves .. textually and never climbs above the drive", () => {
+    expect(parseLocation("C:\\a\\..\\..\\..\\b", win("C:\\"))).toEqual(at("C:\\b"));
+  });
+
+  it("resolves a relative path and ~ against Windows paths", () => {
+    expect(parseLocation("sub\\x", win("C:\\work"))).toEqual(at("C:\\work\\sub\\x"));
+    expect(parseLocation("..", win("C:\\work"))).toEqual(at("C:\\"));
+    expect(parseLocation("~", win("C:\\work"))).toEqual(at(WIN_HOME));
+    expect(parseLocation("~\\docs", win("C:\\work"))).toEqual(at("C:\\Users\\me\\docs"));
+    expect(parseLocation("~/docs", win("C:\\work"))).toEqual(at("C:\\Users\\me\\docs"));
+  });
+
+  it("reads file:///C:/ URLs", () => {
+    expect(parseLocation("file:///C:/Users/me/My%20Docs", win("C:\\"))).toEqual(at("C:\\Users\\me\\My Docs"));
+  });
+
+  it("a drive path typed in a server panel switches to Local", () => {
+    const result = parseLocation("C:\\x", { source: { kind: "bucket", bucket: "alpha" }, path: "", home: WIN_HOME, buckets: ["alpha"], hasProfile: true });
+    expect(result).toEqual({ ok: true, switched: true, target: { source: { kind: "local" }, path: "C:\\x" } });
+  });
+});
