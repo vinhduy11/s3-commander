@@ -5,10 +5,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as aboutApi from "./about_api";
 import * as clipboard from "../ops/clipboard";
 import { AboutButton } from "./about_button";
+import { AboutHost, ABOUT_EVENT } from "./about_dialog";
+import { useAboutStore } from "./about_store";
 
 vi.mock("./about_api");
 vi.mock("../ops/clipboard");
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
+const listeners: Record<string, () => void> = {};
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (name: string, handler: () => void) => {
+    listeners[name] = handler;
+    return () => delete listeners[name];
+  }),
+}));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const info = { version: "1.2.3", tauri_version: "2.12.4", platform: "macOS aarch64", config_dir: "/data/app", build: "release" };
@@ -22,7 +31,8 @@ beforeEach(async () => {
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
-  await act(async () => root.render(<AboutButton />));
+  useAboutStore.getState().close();
+  await act(async () => root.render(<><AboutButton /><AboutHost /></>));
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -34,6 +44,11 @@ const press = (label: string) => act(async () => Array.from(document.querySelect
 const dialog = () => document.querySelector("[role=dialog]");
 
 describe("About dialog", () => {
+  it("opens from the native app menu (About S3 Commander) through the about event", async () => {
+    await act(async () => listeners[ABOUT_EVENT]());
+    expect(dialog()!.textContent).toContain("S3 Commander 1.2.3");
+  });
+
   it("is closed until the About button is pressed", () => {
     expect(dialog()).toBeNull();
   });

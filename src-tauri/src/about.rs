@@ -23,6 +23,29 @@ pub fn platform_label(os: &str, arch: &str) -> String {
     format!("{name} {arch}")
 }
 
+/// Id of the custom "About" menu item, and the event the frontend listens for.
+pub const MENU_ID: &str = "about";
+pub const EVENT: &str = "about:open";
+
+/// macOS: the app menu's native "About" panel (generic icon, version only) is replaced by an item
+/// that opens the app's own About dialog. The other items of the default menu stay (Edit keeps copy/paste).
+#[cfg(target_os = "macos")]
+pub fn use_custom_about_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem, MenuItemKind};
+    let menu = Menu::default(app)?;
+    if let Some(MenuItemKind::Submenu(app_menu)) = menu.items()?.into_iter().next() {
+        for item in app_menu.items()? {
+            if matches!(&item, MenuItemKind::Predefined(predefined) if predefined.text()?.starts_with("About")) {
+                app_menu.remove(&item)?;
+            }
+        }
+        let about = MenuItem::with_id(app, MENU_ID, format!("About {}", app.package_info().name), true, None::<&str>)?;
+        app_menu.insert(&about, 0)?;
+    }
+    app.set_menu(menu)?;
+    Ok(())
+}
+
 pub fn build_label() -> &'static str {
     if cfg!(debug_assertions) { "dev" } else { "release" }
 }

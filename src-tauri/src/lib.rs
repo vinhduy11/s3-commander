@@ -474,7 +474,14 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == about::MENU_ID {
+                let _ = app.emit(about::EVENT, ());
+            }
+        })
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            about::use_custom_about_menu(app.handle())?;
             // Desktop only; the only network contact is the endpoint in tauri.conf.json.
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
