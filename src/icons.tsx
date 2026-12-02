@@ -51,3 +51,5 @@ export function EntryIcon({ isDir, isUp, ext }: { isDir: boolean; isUp: boolean;
     </span>
   );
 }
+export const InfoIcon = () => <Svg><circle cx="8" cy="8" r="6.2" /><path d="M8 7.3v3.9M8 4.9v.1" /></Svg>;
+export const CopyIcon = () => <Svg><rect x="5.4" y="5.4" width="8" height="8" rx="1.2" /><path d="M10.6 5.4V3.6a1 1 0 0 0-1-1H3.6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1.8" /></Svg>;

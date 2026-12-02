@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AboutButton } from "../about/about_button";
 import { SettingsPopover } from "../security/settings_popover";
 import { LockIcon, ServerIcon } from "../icons";
 import { ContextMenu } from "../browse/context_menu_view";
@@ -134,6 +135,7 @@ export function BrowserScreen({ onManageProfiles, onLock }: { onManageProfiles: 
           </button>
         )}
         <SettingsPopover />
+        <AboutButton />
         <button type="button" onClick={onLock}><LockIcon />Lock</button>
       </div>
       <div className="panels" style={splitColumns(splitRatio)}>

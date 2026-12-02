@@ -20,6 +20,7 @@
 │   ├── styles.css        # all component styles, built on tokens.css (imported by App.tsx)
 │   ├── icons.tsx         # inline SVG icons: folder, parent, file types, lock, key, server, disk
 │   ├── security/                  # auto-lock (6a): idle_timer (pure), use_auto_lock, settings_store, settings_popover (incl. Remember on this device); launch_unlock (6b: remembered-key unlock at launch)
+│   ├── about/                     # About dialog: about_logic (pure), about_api, about_button (toolbar button + dialog)
 │   ├── update/                    # in-app updates: update_logic (pure), update_api (plugin wrappers), update_store, update_dialog, use_launch_check
 │   ├── screens/
 │   │   ├── master_key_screen.tsx  # create / unlock the vault; shows the unlock wait after failed attempts and disables Unlock
@@ -107,12 +108,13 @@
         ├── remember.rs   # remember on this device: enable, forget, launch-only unlock with the stored key, refresh after a master-key unlock, LaunchGate; no Tauri dependency
         ├── settings.rs   # app settings file (settings.json: auto-lock minutes): defaults, validation, atomic save; no Tauri dependency
         ├── unlock_throttle.rs # failed-unlock counter with exponential delay (1 s .. 5 min), persisted, injectable clock; unlock_guarded; no Tauri dependency
-        ├── lib.rs        # Tauri builder, vault + client-cache state, thin commands (incl. transfer_preview, transfer_start / transfer_cancel / transfer_retry / transfer_dismiss / transfer_list, items_delete, folder_create, item_rename, presign_preview, presign_urls, write_text_file)
+        ├── lib.rs        # Tauri builder, vault + client-cache state, thin commands (incl. transfer_preview, transfer_start / transfer_cancel / transfer_retry / transfer_dismiss / transfer_list, items_delete, folder_create, item_rename, presign_preview, presign_urls, write_text_file, about_info, open_config_dir)
         ├── app_error.rs  # AppError: the one error type the UI sees (serialized as a message); ProfileSaveError with per-field errors
         ├── profile_rules.rs # the one place that validates and normalizes a profile input (per-field errors); no Tauri dependency
         ├── transfer_settings.rs # per-profile transfer settings: size parser, validation, effective_transfer_settings (AWS CLI defaults)
         ├── aws_config.rs # read-only parser of ~/.aws/config (or AWS_CONFIG_FILE): profile names and non-secret settings only; no Tauri dependency
         ├── s3.rs         # aws-sdk-s3 client from a profile, list_buckets, list_dir, error mapping; no Tauri dependency
+        ├── about.rs      # AboutInfo (versions, platform label, build) for the About dialog
         ├── local.rs      # local_list_dir over std::fs; no Tauri dependency
         │                     # (also local_stat_paths: folder/file, parent and name of OS-dropped paths)
         ├── transfer_plan.rs  # pure transfer planner: key mapping, validation, conflicts, resolutions, summary, delete batches

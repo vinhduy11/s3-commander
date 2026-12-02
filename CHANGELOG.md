@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Added
+- About dialog (toolbar "About"): app icon, name and version, build (release or dev), description, platform, Tauri runtime version, the configuration folder, links (Open Configuration Folder, GitHub, Report an issue), copyright and license, and a button that copies the details for a bug report. New Rust commands `about_info` and `open_config_dir`.
+
 ## [1.1.0]
 
 ### Added

@@ -1,3 +1,4 @@
+pub mod about;
 pub mod app_error;
 pub mod aws_config;
 pub mod key_store;
@@ -286,6 +287,28 @@ fn aws_config_read_profile(name: String) -> Result<aws_config::AwsProfileSetting
     aws_config::read_profile_at(&path, &name).map_err(AppError::Local)
 }
 
+/// Versions, platform and the app's data folder, for the About dialog.
+#[tauri::command]
+fn about_info(app: tauri::AppHandle) -> Result<about::AboutInfo, AppError> {
+    let config_dir = app.path().app_data_dir().map_err(|err| AppError::Local(err.to_string()))?;
+    Ok(about::AboutInfo {
+        version: app.package_info().version.to_string(),
+        tauri_version: tauri::VERSION.to_string(),
+        platform: about::platform_label(std::env::consts::OS, std::env::consts::ARCH),
+        config_dir: config_dir.to_string_lossy().into_owned(),
+        build: about::build_label().to_string(),
+    })
+}
+
+/// Opens the app's data folder in the file manager.
+#[tauri::command]
+fn open_config_dir(app: tauri::AppHandle) -> Result<(), AppError> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = app.path().app_data_dir().map_err(|err| AppError::Local(err.to_string()))?;
+    std::fs::create_dir_all(&dir).map_err(|err| AppError::Local(err.to_string()))?;
+    app.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|err| AppError::Local(err.to_string()))
+}
+
 #[tauri::command]
 fn home_dir() -> Result<String, AppError> {
     local::home_dir()
@@ -493,6 +516,8 @@ pub fn run() {
             transfer_retry,
             transfer_dismiss,
             transfer_list,
+            about_info,
+            open_config_dir,
             items_delete,
             folder_create,
             item_rename,

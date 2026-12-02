@@ -221,6 +221,19 @@ body.resizing * { cursor: col-resize !important; }
 .modal h2 { font-size: var(--text-lg); letter-spacing: -0.01em; }
 .modal input { width: 100%; min-height: 32px; }
 .modal-actions { display: flex; gap: var(--sp-2); justify-content: flex-end; }
+.modal:has(.about) { width: min(560px, 100%); }
+.about { display: flex; gap: var(--sp-4); align-items: flex-start; }
+.about-icon { flex: none; border-radius: 22px; }
+.about-body { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.about-body p { margin: 0; }
+.about-name { font-size: var(--text-lg); font-weight: 600; }
+.about-facts { display: flex; flex-direction: column; gap: 2px; }
+.about-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.about-links { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); }
+.about-links .link-button { margin-left: 0; }
+.about-legal { font-size: var(--text-sm); }
+.about-foot { display: flex; justify-content: space-between; align-items: center; }
+.about-foot .icon-btn { min-width: 28px; padding: 0; }
 .modal-actions.wrap { flex-wrap: wrap; justify-content: flex-start; }
 .modal-list { list-style: none; margin: 0; padding: var(--sp-2); display: flex; flex-direction: column; gap: 2px; font: var(--text-sm) var(--font-mono); background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--radius); max-height: 220px; overflow: auto; }
 .modal-list.failures li { display: flex; flex-direction: column; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
