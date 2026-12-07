@@ -1,104 +1,196 @@
-# Builds the installers for a version tag and publishes a GitHub Release with the updater
-# files (latest.json and the signatures). The Windows and Linux builds are not verified on a real machine.
-# Steps, secrets and key custody: docs/claude/deployment.md.
+# Builds the macOS DMGs and the Windows zip for a version tag and creates a DRAFT GitHub Release; the owner
+# publishes the draft by hand (docs/claude/deployment.md). The app checks that release (GitHub Releases API)
+# and links to its files; there is no updater manifest. Not run on GitHub yet (written locally).
+# Third-party actions are pinned by commit SHA (the comment names the tag that was resolved).
 name: Release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      allow_unsigned:
+        description: "Build without the Apple signing secrets (the DMG is ad-hoc signed)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   check-version:
-    name: Tag matches tauri.conf.json
+    name: Tag matches Cargo.toml
     runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.compare.outputs.version }}
+      manual: ${{ steps.compare.outputs.manual }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Compare
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: compare
         run: |
-          config_version=$(jq -r .version src-tauri/tauri.conf.json)
-          # A manual run is not on a tag: the version in the config names the release.
-          tag="${GITHUB_REF_NAME#v}"
-          if [ "$GITHUB_REF_TYPE" != "tag" ]; then tag="$config_version"; fi
-          echo "tag=$tag tauri.conf.json=$config_version"
-          test "$tag" = "$config_version"
+          app_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/app/Cargo.toml | head -n 1)
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            case "$GITHUB_REF_NAME" in v*) ;; *) echo "::error::tag must start with v"; exit 1 ;; esac
+            tag="${GITHUB_REF_NAME#v}"
+            manual=false
+          else
+            # A manual run is allowed only on the default branch; its release is a draft pre-release.
+            default_ref="refs/heads/${{ github.event.repository.default_branch }}"
+            if [ "$GITHUB_REF" != "$default_ref" ]; then echo "::error::manual runs are allowed on the default branch or a v* tag only"; exit 1; fi
+            tag="$app_version"
+            manual=true
+          fi
+          echo "tag=$tag Cargo.toml=$app_version manual=$manual"
+          test "$tag" = "$app_version"
+          echo "version=$app_version" >> "$GITHUB_OUTPUT"
+          echo "manual=$manual" >> "$GITHUB_OUTPUT"
+      - name: Signing secrets are present (or an unsigned build was asked for)
+        env:
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: packaging/ci/check_signing.sh
 
-  release:
+  build:
     name: Build (${{ matrix.name }})
     needs: check-version
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - name: macOS Apple Silicon
             os: macos-latest
-            args: --target aarch64-apple-darwin
-            rust_targets: aarch64-apple-darwin
+            asset: macos-arm64
           - name: macOS Intel
             os: macos-15-intel
-            args: --target x86_64-apple-darwin
-            rust_targets: x86_64-apple-darwin
-          - name: Windows (not verified)
+            asset: macos-x64
+          - name: Windows
             os: windows-latest
-            args: --bundles nsis,msi
-            rust_targets: ""
-          - name: Linux (not verified)
-            os: ubuntu-22.04
-            args: --bundles deb,appimage
-            rust_targets: ""
+            asset: windows-x64
+    env:
+      VERSION: ${{ needs.check-version.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Linux system packages (Tauri 2 prerequisites)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file pkg-config libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # A pinned toolchain; no build cache in this workflow (a poisoned cache must not reach a job that signs).
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch tip
         with:
-          node-version: 22
-          cache: npm
+          toolchain: 1.94.0
+      - run: cargo build --locked --release -p s3-commander-app
 
-      - run: npm ci
-
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.rust_targets }}
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
-
-      - uses: tauri-apps/tauri-action@v0
+      - name: Bundle, sign, notarize and package (macOS)
+        if: runner.os == 'macOS'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Updater signing key (the content of the private key file) and its password. The key was
-          # generated without a password: leave TAURI_SIGNING_PRIVATE_KEY_PASSWORD empty or unset.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # The macOS build is NOT code signed or notarized. To sign, create these secrets and
-          # uncomment (see "Code signing and notarization" in docs/claude/deployment.md):
-          # APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          # APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          # APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          # APPLE_ID: ${{ secrets.APPLE_ID }}
-          # APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        with:
-          tagName: v__VERSION__
-          releaseName: S3 Commander v__VERSION__
-          releaseBody: |
-            See CHANGELOG.md for the changes in this version.
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          signed=false
+          if [ -n "${APPLE_CERTIFICATE:-}" ]; then
+            test -n "${APPLE_SIGNING_IDENTITY:-}" || { echo "::error::APPLE_CERTIFICATE is set but APPLE_SIGNING_IDENTITY is empty"; exit 1; }
+            signed=true
+          fi
+          mkdir -p dist
+          app=$(packaging/macos/build_app.sh target/release/s3-commander-app dist)
+          dmg="dist/S3-Commander-${VERSION}-${{ matrix.asset }}.dmg"
+          if [ "$signed" = true ]; then
+            # A throwaway keychain, removed by the always() step below. `security import` only takes the
+            # password as the -P argument (no stdin or env form), so it is visible to processes of this
+            # ephemeral runner for the moment the command runs; GitHub masks it in the log.
+            keychain="$RUNNER_TEMP/build.keychain-db"
+            echo "KEYCHAIN_PATH=$keychain" >> "$GITHUB_ENV"
+            keychain_password=$(uuidgen)
+            printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+            security create-keychain -p "$keychain_password" "$keychain"
+            security set-keychain-settings -lut 3600 "$keychain"
+            security unlock-keychain -p "$keychain_password" "$keychain"
+            security import "$RUNNER_TEMP/certificate.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain" >/dev/null
+            rm -f "$RUNNER_TEMP/certificate.p12"
+            security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" >/dev/null
+            security list-keychains -d user -s "$keychain" login.keychain-db
+            packaging/macos/sign.sh "$app" "$APPLE_SIGNING_IDENTITY"
+            # Notarize and staple the app first, so the app inside the DMG carries its own ticket.
+            packaging/macos/notarize.sh app "$app"
+            packaging/macos/build_dmg.sh "$app" "$dmg"
+            packaging/macos/sign.sh "$dmg" "$APPLE_SIGNING_IDENTITY"
+            packaging/macos/notarize.sh dmg "$dmg"
+          else
+            test "${ALLOW_UNSIGNED:-false}" = true || { echo "::error::no signing secrets and no allow_unsigned"; exit 1; }
+            packaging/macos/sign.sh "$app"
+            packaging/macos/build_dmg.sh "$app" "$dmg"
+          fi
 
-            The Windows (.exe, .msi) and Linux (.deb, .AppImage) builds are untested on real machines, and the macOS and Windows builds are not code signed. Please test them and report problems.
-          releaseDraft: false
-          prerelease: false
-          uploadUpdaterJson: true
-          args: ${{ matrix.args }}
+      - name: Remove the temporary keychain
+        if: always() && runner.os == 'macOS'
+        run: |
+          if [ -n "${KEYCHAIN_PATH:-}" ]; then
+            security delete-keychain "$KEYCHAIN_PATH" || true
+            security list-keychains -d user -s login.keychain-db || true
+          fi
+          rm -f "$RUNNER_TEMP/certificate.p12"
+
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          ./packaging/windows/package.ps1 -Exe target/release/s3-commander-app.exe -Zip "dist/S3-Commander-$env:VERSION-${{ matrix.asset }}.zip"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.asset }}
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Create the draft release
+    needs: [check-version, build]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Signing secrets are present (or an unsigned build was asked for)
+        env:
+          ALLOW_UNSIGNED: ${{ inputs.allow_unsigned }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: packaging/ci/check_signing.sh
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.check-version.outputs.version }}
+          MANUAL: ${{ needs.check-version.outputs.manual }}
+        run: |
+          set -euo pipefail
+          tag="v${VERSION}"
+          (cd dist && shasum -a 256 -- * > SHA256SUMS.txt)
+          sed "s/{{VERSION}}/${VERSION}/g" .github/release_body.md > release_body.md
+          if gh release view "$tag" >/dev/null 2>&1; then
+            # Never touch a published release; a draft may be refreshed.
+            test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true || { echo "::error::release $tag is already published; refusing to change it"; exit 1; }
+            gh release upload "$tag" dist/* --clobber
+          else
+            flags=(--draft)
+            if [ "$MANUAL" = true ]; then flags+=(--prerelease); fi
+            gh release create "$tag" dist/* "${flags[@]}" --title "S3 Commander ${tag}" --notes-file release_body.md --target "$GITHUB_SHA"
+          fi

@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GPUI phase 1: workspace</title></head><body>
+<h1>GPUI rewrite, phase 1: workspace</h1>
+<h2>Specs</h2>
+<p>Split the project into a Cargo workspace: <code>crates/core</code> (all backend modules, no Tauri) and <code>crates/app</code> (GPUI binary). Replace the Tauri-specific pieces the UI needs: a channel-based <code>EventSink</code> and a plain <code>AppState</code>. The window opens, holds <code>AppState</code>, shows the vault status and receives job events. The 315 existing tests must still pass.</p>
+<h2>Actions</h2>
+<ul>
+<li><code>git mv</code> of 26 modules from <code>src-tauri/src</code> to <code>crates/core/src</code>; root <code>Cargo.toml</code> and <code>Cargo.lock</code> (profiles moved to the root).</li>
+<li>The macOS About menu code (the only Tauri use outside <code>lib.rs</code>) moved to <code>src-tauri/src/about_menu.rs</code>; <code>src-tauri</code> now depends on core and still builds.</li>
+<li>New <code>channel_sink.rs</code> (<code>ChannelSink</code>, <code>JobEvent</code>) and <code>app_state.rs</code> (<code>AppState</code>: vault status, create, unlock behind the throttle, lock, cached client), written test first (7 tests, red then green). Core now has 322 passing tests.</li>
+<li><code>crates/app</code>: window "S3 Commander" with <code>gpui =0.2.2</code> and <code>gpui-component =0.5.1</code>, vault status line (1 test), event counter fed from the channel.</li>
+<li>CI and release workflows point at the workspace; README, structure.md, CHANGELOG updated.</li>
+</ul>
+<h2>Tradeoffs</h2>
+<ul>
+<li>tokio unbounded channel: sending never blocks the queue and the receiver works on the GPUI executor without a tokio runtime; no backpressure, fine for throttled progress events.</li>
+<li>gpui-component 0.5.1 chosen because it is the release that depends on gpui 0.2.2; 0.12.0 targets a different gpui line.</li>
+<li><code>AppState</code> covers only vault, client and queue now; the remaining thin commands move in the phases that need them.</li>
+<li>src-tauri kept alive over core so the Tauri app builds until phase 6; <code>AboutInfo.tauri_version</code> stays for it.</li>
+</ul></body></html>

@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GPUI phase 5b: viewer, editor, presign and About views</title>
+<style>body{font:15px/1.5 system-ui;max-width:900px;margin:2rem auto;padding:0 1rem}h2{margin-top:1.6rem}</style></head><body>
+<h1>GPUI phase 5b: viewer, editor, presign and About views</h1>
+<h2>Specs</h2>
+<ul><li>GPUI views and platform glue for F3/F4 (viewer, editor, JSON tools, CSV grid with cell edit), the presigned URL dialogs and About, matching the React originals and the Tauri look.</li>
+<li>Real clipboard and native save dialog behind the 5a traits; nothing acts behind an open viewer or presign dialog; Lock follows the 5a decision (clean viewer dropped, unsaved edits kept in memory, no widget holds the text while locked).</li>
+<li>Safety: tests use tempdirs, a fake clipboard and save dialog and never touch real files or S3.</li></ul>
+<h2>Actions</h2>
+<ul><li><code>browser/viewer_view.rs</code>, <code>csv_grid_view.rs</code>, <code>presign_view.rs</code>, <code>modal_kit.rs</code>; <code>about/about_view.rs</code>; <code>platform.rs</code>; <code>viewer/viewer_text.rs</code> (CRLF kept when the editor types LF).</li>
+<li><code>BrowserView</code> hosts the viewer and presign views, <code>overlay_open()</code> gates keys, reload and drag; <code>AppShell</code> hosts About (toolbar button and macOS app menu with Quit, Cmd+Q).</li>
+<li>29 headless tests (<code>viewer_view_tests.rs</code>) and 4 platform tests; full <code>cargo test -p s3-commander-app</code> green. Dev views <code>viewer-json</code>, <code>viewer-csv</code>, <code>viewer-dirty-guard</code>, <code>presign-result</code>, <code>about</code>, <code>S3C_DEV_THEME</code>.</li>
+<li>Bugs the tests found: Cmd+S dead after a cell edit (focus lost), question buttons did not receive Esc/Tab, Edit left the focus on a vanished button, a click-started cell edit lost its focus, the editor held the unsaved text on the lock screen (rebuilt while the lock finished), widget undo corrupted text after a whole-text replace.</li>
+<li>Measured (debug build, 50k rows, 2.6 MB): table first render 311 ms (parse alone 133 ms), scroll to row 25000 47 ms, one cell edit and commit 850 ms (includes the test's settle sleeps).</li></ul>
+<h2>Tradeoffs</h2>
+<ul><li>View mode is a disabled <code>Input</code>: verified that typing, paste, cut, delete, Enter, Tab and undo change nothing; selection and copy stay. Not tested: OS text drag-drop into the widget.</li>
+<li>Format, Minify and a grid edit rebuild the editor instead of calling <code>set_value</code> or <code>replace</code>: measured, the widget's undo after a whole-text replace restored old text next to the new one. Cost: Undo does not reach back over these actions, and the cursor goes to the start.</li>
+<li>CRLF/BOM: the widget returns CRLF and lone CR text byte-identically; the BOM is a session flag. A typed Enter inserts LF, so a CRLF file is normalised to CRLF in the session text (a mixed file is an LF file and is not touched).</li>
+<li>CSV grid is a <code>uniform_list</code> with 160 px columns, not gpui-component's Table (no cell editing there); every column of a visible row is drawn.</li>
+<li>The clipboard is a queue flushed on the UI thread (the trait has no <code>cx</code>); <code>copy_text</code> returns true once queued. The save dialog is a request channel served on the UI thread.</li>
+<li>Not proven: real clipboard and native dialog (not driven), the macOS app menu click, Windows/Linux, a real MinIO.</li></ul>
+</body></html>

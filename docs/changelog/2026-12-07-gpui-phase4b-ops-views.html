@@ -1,0 +1,25 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GPUI phase 4b: views of the file operations</title>
+<style>body{font:15px/1.5 system-ui;max-width:860px;margin:2rem auto;padding:0 1rem}h2{margin-top:1.6rem}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:2px 8px;text-align:left}</style></head><body>
+<h1>GPUI phase 4b: views of the file operations</h1>
+<h2>Specs</h2>
+<ul><li>GPUI views and event wiring for the phase 4a logic: modal shell and dialogs (delete confirm, name, plan, per-item conflicts, busy, result, pattern with a live count), the toast, the queue panel above the F-key bar, in-app drag and drop from rows and OS file drop onto a server panel.</li>
+<li>Same look as the Tauri UI (<code>src/styles.css</code>, <code>modal.tsx</code>, <code>ops_dialogs.tsx</code>, <code>queue_panel.tsx</code>, <code>drag_drop_view.tsx</code>), built from <code>theme.rs</code> / <code>ui.rs</code>.</li>
+<li>F2, F5 to F8, <code>+</code>, <code>-</code> real; F3, F4, F9 stay "not available yet" (phase 5).</li>
+<li>Safety: destructive actions only on tempdirs, a trash folder inside the sandbox and scripted backends; the dev screenshot views draw a state and never confirm a delete.</li></ul>
+<h2>Actions</h2>
+<ul><li><code>browser/dialog_spec.rs</code> (+ tests): pure rules, title, button rows, initial focus, Enter/Esc, "all" buttons only when <code>index + 1 &lt; conflicts.len()</code>.</li>
+<li><code>browser/dialog_view.rs</code>: scrim and box, focus trap with <code>DialogTab</code>/<code>DialogBackTab</code> bound in the <code>OpsDialog</code> context, text fields (<code>InputState</code>), every dialog body, <code>run_dialog_cmd</code> spawning the flows. <code>ui::focus_button</code> (a button that owns its focus handle) and <code>Kind::DangerFill</code>.</li>
+<li><code>browser/queue_view.rs</code>: status head, rows, bar, pill, Cancel/Retry/Dismiss, Clear finished, failure details, Esc collapses.</li>
+<li><code>browser/drag_view.rs</code>: hit test from the panel bounds and scroll offset (<code>FixedHit</code>), press/move/release/Esc/Shift, auto-scroll loop (30 ms), ghost, cues in <code>panel_view.rs</code>, <code>on_os_drop</code> and <code>os_drag_hover</code> (gpui's <code>ExternalPaths</code> drop and the mouse moves it synthesises).</li>
+<li><code>BrowserView</code> owns <code>Ops</code> (<code>with_ops</code> for tests), listens to the dialog, queue and toast stores, <code>after_lock</code> and <code>attach_ops</code>; <code>AppShell</code> hands over the job consumer, forwards events only while unlocked, resets after the vault lock and dims the top bar behind a dialog.</li>
+<li><code>browser/dev_ops.rs</code>: screenshot scripts <code>ops-delete</code>, <code>ops-conflicts</code>, <code>ops-queue</code>, <code>ops-drag</code>.</li>
+<li>Tests: <code>browser/ops_view_tests.rs</code> (31) and two in <code>app_shell_tests.rs</code> (real local to local copy through the shell, Lock). Bugs found and fixed: typing into a dialog field did nothing; Rename did not select the old name; Esc during a drag cleared the marks; pressing one of several marked rows dropped the marks.</li></ul>
+<h2>Tradeoffs</h2>
+<ul><li>Own <code>focus_button</code> instead of gpui-component's <code>Button</code>: that one keeps a private keyed focus handle, so a dialog could not keep Tab inside itself.</li>
+<li>The scrim covers the browser; the top bar gets a dimming occluding layer so Lock and Manage profiles cannot be clicked behind a dialog (idle auto-lock still works and resets the dialog).</li>
+<li>The hit test resolves the row before the controller runs (<code>FixedHit</code>): the controller reads the store under its lock, a lookup inside would deadlock.</li>
+<li>gpui reports logical pixels for OS drops, so <code>handle_os_drop</code> gets ratio 1.0.</li>
+<li>Conflict button is "Keep both" as in the React original (the task text said Rename).</li>
+<li><code>debug_bounds</code> of gpui never forgets a vanished element, so tests assert absence through state or the spec, not through bounds.</li>
+<li>Not provable headlessly: real pixels (the screen was locked, so no screenshot could be taken), the OS drag itself (<code>ExternalPaths</code> cannot be built outside gpui; <code>on_os_drop</code> is tested directly), cursor shapes, the 250 ms tick with a real clock.</li></ul>
+</body></html>

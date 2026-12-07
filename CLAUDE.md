@@ -2,11 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Status: Tauri 2 + React + TypeScript + Vite scaffold only (no git repo yet). The design below is the owner's intent; update the reference files as code lands. Project layout is in `docs/claude/structure.md`.
+Status: version 2.0.0, a Rust + GPUI desktop app (Cargo workspace `crates/core` + `crates/app`); the Tauri/React stack is gone. Project layout is in `docs/claude/structure.md`.
 
 ## Project
 
-Desktop app (Tauri) to manage files and directories on a MinIO server via its S3-compatible API (custom endpoint per profile, not AWS S3), with a Total Commander-style dual-pane UI. Supports multiple profiles; profile secrets are encrypted with a keychain, and the app is unlocked with a master key.
+Desktop app (Rust, GPUI) to manage files and directories on a MinIO server via its S3-compatible API (custom endpoint per profile, not AWS S3), with a Total Commander-style dual-pane UI. Supports multiple profiles; profile secrets are encrypted with a keychain, and the app is unlocked with a master key.
 
 ## Architecture
 
@@ -22,8 +22,8 @@ Desktop app (Tauri) to manage files and directories on a MinIO server via its S3
 
 ## Commands
 
-**See [`docs/claude/commands.md`](docs/claude/commands.md)** — dev, build, test commands for the Tauri app, Rust and frontend.
+**See [`docs/claude/commands.md`](docs/claude/commands.md)** — build, run and test commands for the Cargo workspace.
 
 ## Deployment
 
-**See [`docs/claude/deployment.md`](docs/claude/deployment.md)** — macOS DMG, signing and notarization, Linux build prerequisites and bundles, CI commands.
+**See [`docs/claude/deployment.md`](docs/claude/deployment.md)** — packaging scripts, macOS DMG, signing and notarization, Windows zip, CI and release workflows, the in-app update check.

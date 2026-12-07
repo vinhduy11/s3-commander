@@ -1,0 +1,23 @@
+[package]
+name = "s3-commander-app"
+version = "2.0.0"
+description = "S3 Commander desktop app (GPUI)"
+edition = "2024"
+
+[dependencies]
+s3-commander-core = { path = "../core", features = ["memory-key-store"] }
+# Pinned exactly: gpui 0.2.x changes between releases. gpui-component 0.5.1 is the release built on gpui 0.2.2.
+gpui = "=0.2.2"
+gpui-component = "=0.5.1"
+tokio = { version = "1.54.1", features = ["sync", "rt-multi-thread", "time", "macros"] }
+zeroize = "1.9.2"
+dirs = "6"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.54.1", features = ["macros", "rt", "sync"] }
+# Headless interaction tests only (TestAppContext, simulate_keystrokes); never in the release dependency set.
+gpui = { version = "=0.2.2", features = ["test-support"] }

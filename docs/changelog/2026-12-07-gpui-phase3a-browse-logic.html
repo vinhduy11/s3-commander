@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GPUI phase 3a: browser logic and state</title>
+<style>body{font:15px/1.5 system-ui;max-width:860px;margin:2rem auto;padding:0 1rem}h2{margin-top:1.6rem}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:2px 8px;text-align:left}</style></head><body>
+<h1>GPUI phase 3a: browser logic and state</h1>
+<h2>Specs</h2>
+<ul><li>All pure logic and state of the dual-pane browser in Rust, without GPUI views (phase 3b builds the views): navigation, Unix and Windows local paths, sort, selection (range, toggle, all, invert, glob, rubber-band geometry), <code>parse_location</code>, panel split and column rules, reload rules and triggers, context menu items, selection rules and position clamp, remembered locations, the go-to-path flow, the panel loader and a store model.</li>
+<li>Ported from <code>src/browse/*.ts</code>; every rule a vitest test encodes is a Rust test. localStorage is replaced by a JSON file per key under the app data dir behind a small injectable store.</li>
+<li><code>AppState</code> gets the browse commands as plain methods; a documented hook for the phase 4 transfer queue UI on the job events.</li></ul>
+<h2>Actions</h2>
+<ul><li>core: <code>AppState::list_buckets</code>, <code>list_dir</code>, <code>local_list_dir</code> (off the executor), <code>local_home</code>, <code>local_stat_paths</code> (3 tests).</li>
+<li>app, <code>crates/app/src/browse/</code>: <code>types</code>, <code>local_path</code>, <code>navigation</code>, <code>sort</code>, <code>selection</code>, <code>rubber_band</code>, <code>parse_location</code>, <code>prefs_store</code>, <code>panel_split</code>, <code>panel_columns</code>, <code>panel_state</code>, <code>reload_state</code>, <code>reload_triggers</code>, <code>ops_targets</code>, <code>browse_state</code> (all pure actions), <code>context_menu</code>, <code>location_memory</code>, <code>last_location</code>, <code>browse_api</code> + <code>app_state_api</code>, <code>panel_loader</code>, <code>go_to_flow</code>, <code>browse_store</code> (the handle for the views), <code>fake_api</code> (test support). Tests live in sibling <code>*_tests.rs</code> files.</li>
+<li><code>BrowseStore</code> API: <code>read</code>, <code>update</code>, <code>snapshot</code>, <code>version</code>, <code>set_listener</code>, <code>tick</code>, <code>shutdown</code>, layout setters (clamped and persisted), the async loaders and <code>go_to_location</code>, profile and bucket helpers, restore flows.</li>
+<li><code>event_batch.rs</code>: <code>JobEventConsumer</code> trait; <code>AppShell::set_job_consumer</code> receives every coalesced batch (phase 4 plugs the queue UI in).</li>
+<li>Tests: 260 browse tests plus 3 core tests; <code>cargo test -p s3-commander-app</code> 305 passed, core 339 passed. Most groups were written red first (stub or compile failure shown, then green); the context menu, the store handle, the loader and go-to groups were written with their implementation in one step.</li></ul>
+<h2>Tradeoffs</h2>
+<ul><li><b>State is one mutex-guarded value behind a clone handle</b> instead of a GPUI entity: the logic and its async tests need no GPUI context, and 3b views notify through <code>set_listener</code>. Cost: views read through closures (<code>read</code>) or a clone (<code>snapshot</code>).</li>
+<li><b>Requests are tickets</b> (per-panel counter plus source and profile check) applied under the same lock as the state change, so a stale response is dropped atomically; the lock is never held across an await.</li>
+<li><b>Time is injected as milliseconds</b> (<code>tick</code>, <code>poll</code>) instead of timers: the debounces are testable without sleeping, and the view owns the one 250 ms tick.</li>
+<li><b>Storage</b>: one file per key (<code>s3c.panel-split.v1.json</code>, <code>s3c.panel-columns.v1.json</code>, <code>s3c.last-location.v1.json</code>) written through a temp file; names and numbers only. A failed read or write falls back to defaults and memory, like the localStorage guard.</li>
+<li><b>Natural order</b> is a small hand-written comparator (case-insensitive, accents folded for Latin incl. Vietnamese through a table, digit runs by value, ICU punctuation order, then digits, then letters) instead of an ICU dependency; other scripts follow by code point.</li>
+<li><b>Context menu items name an action</b> (<code>MenuAction</code>) instead of holding closures; the view dispatches to the same flows the F-keys use, and <code>run_selection_action</code> covers the store-only ones.</li>
+<li>Added <code>chrono</code> (already in the tree through GPUI) for local time in <code>format_date</code>, and the tokio <code>macros</code> feature for <code>join!</code>.</li></ul>
+<h2>Not ported</h2>
+<ul><li>React view and DOM tests (<code>*.test.tsx</code>, "view lifecycle" in browse_store): phase 3b.</li>
+<li>"stops listening after cleanup" of the key and focus listeners (DOM): the decisions are ported, the listeners are the view's.</li>
+<li>Exact UTF-16 tie-breaks and non-Latin collation; JS <code>Number()</code> forms such as hex in the stored split ratio.</li></ul>
+</body></html>

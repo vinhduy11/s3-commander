@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GPUI phase 2: security and profiles</title>
+<style>body{font:15px/1.5 system-ui;max-width:860px;margin:2rem auto;padding:0 1rem}h2{margin-top:1.6rem}</style></head><body>
+<h1>GPUI phase 2: security and profiles</h1>
+<h2>Specs</h2>
+<ul><li>Master-key screen (create/unlock) with the unlock wait after failed attempts, Unlock disabled meanwhile.</li>
+<li>Profiles: list, add, edit, delete, duplicate, test connection; form with inline per-field errors, Save disabled while invalid, http warning, collapsible Transfer settings, Import from AWS CLI.</li>
+<li>Auto-lock, settings popover, Remember on this device, launch unlock with the remembered key, manual Lock.</li>
+<li>Profile, vault, settings and remember operations as plain <code>AppState</code> methods; live validation from the shared <code>validation_cases.json</code> table.</li>
+<li>App shell view switch; UI-side progress coalescing.</li></ul>
+<h2>Actions</h2>
+<ul><li>core: <code>AppState</code> gained profile_list/save/delete/duplicate/test, unlock_wait_ms, vault_unlock_remembered, remember_status/set/forget, settings_get/set, aws_profiles/aws_profile (13 tests); <code>profile_rules::http_warning</code>; <code>MemoryKeyStore</code> no longer test-only; an ignored seeding test for sandbox runs.</li>
+<li>app: <code>idle_timer</code>, <code>unlock_wait</code>, <code>profile_form_model</code> (incl. the table-driven test), <code>event_batch</code>, <code>data_dir</code> written test-first (red shown, then green); thin GPUI views <code>master_key_view</code>, <code>profiles_view</code>, <code>profile_form_view</code>, <code>settings_panel</code>, <code>app_shell</code>; <code>backend</code> owns a tokio runtime.</li>
+<li><code>S3C_DATA_DIR</code> moves all files and swaps the keychain for an in-memory store; with it, <code>S3C_DEV_MASTER_KEY</code> and <code>S3C_DEV_VIEW</code> drive screenshot runs.</li>
+<li>src-tauri unchanged and still compiles (<code>cargo check -p s3-commander</code>).</li></ul>
+<h2>Tradeoffs</h2>
+<ul><li>Validation: called core directly instead of porting the TypeScript mirror, so one implementation serves save and live feedback; the table test runs through the form model.</li>
+<li>Tauri was left on its own command code rather than rewired to the new methods; it is deleted in phase 6.</li>
+<li>Idle timer polled once a second with an injectable time, instead of re-armed timers: simpler, at most 1 s late.</li>
+<li>The master key passes through GPUI input text (not zeroizable); copies we make are wiped with <code>Zeroizing</code>.</li>
+<li>The "Check for updates" settings are left out until the updater is replaced in phase 6.</li></ul>
+</body></html>

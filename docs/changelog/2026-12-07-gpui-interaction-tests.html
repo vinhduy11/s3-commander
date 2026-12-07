@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>GPUI interaction tests</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:860px;margin:2rem auto;padding:0 1rem;color:#1b1d24}code{background:#f2f3f6;padding:0 .25em;border-radius:3px}h2{border-bottom:1px solid #d9dce3;padding-bottom:.2em}table{border-collapse:collapse}td,th{border:1px solid #d9dce3;padding:.25em .6em;text-align:left}</style></head><body>
+<h1>GPUI interaction tests (2026-12-07)</h1>
+<h2>Specs</h2>
+<p>Prove the UI interactions nobody could click or type so far, headlessly: master-key screen, dual-pane browser, profile form, settings popover, Lock and idle auto-lock. Fix real bugs found (test first). Plus the review items: contrast of marked text, focus after unlock and Back, menu and <code>near_end</code> tests, keyboard reachability, persistence on mouse-up, minimum scrolling, recents click, Lock reset, band allocation.</p>
+<h2>Actions</h2>
+<ul>
+<li><code>gpui</code> <code>test-support</code> enabled as a dev-dependency of <code>crates/app</code> only (<code>cargo tree -e normal</code> shows it nowhere in the release set).</li>
+<li><code>crates/app/src/test_support.rs</code>: sandbox <code>AppState</code> on a tempdir, a window rooted in <code>Root</code>, <code>press</code>/<code>tap</code> (keys without simulated text, as the OS delivers bound keys), <code>click</code> by <code>debug_selector</code> (a no-op in release), <code>wait_until</code> for helper-thread work. The app clock seam: <code>AppShell::set_clock</code> (tests).</li>
+<li>Tests: master key 6, browser 35 (view tests) plus geometry/ops, profile form 8, app shell 8, theme pairs.</li>
+<li>Bugs fixed: Tab never switched panels; Cmd/Ctrl+L select-all ran before the input existed; recents popup lost the click to blur; settings popover swallowed its own clicks and reopened on toggle; panel focus lost after re-unlock and Back; layout persisted on every mouse move; keyboard scroll always to top; light <code>mark</code>/<code>muted</code> below 4.5:1.</li>
+<li>Keyboard reachability: sort headers, source selector, reload are focusable stops with an accent ring, Enter/Space activate, source popup Up/Down/Enter/Escape; Shift+Tab walks back into header controls, resizers and splitter.</li>
+</ul>
+<h2>Tradeoffs</h2>
+<ul>
+<li>Tab on a list stays "switch panel" (parity with the TS app), so Shift+Tab, not Tab, is the way into the header controls from a list.</li>
+<li>Cmd/Ctrl+L select-all runs from a spawned task plus a nested next-frame callback: the test platform never runs frame callbacks, so only the task path is proven headlessly.</li>
+<li>Not provable headlessly: real IME composition, OS drag-and-drop from the file manager, native dialogs and the macOS keychain, actual frame timing and rendering (pixels), window activation by the OS.</li>
+<li>Tests use real Argon2 (about a second each unlock) and tokio threads, so they poll with real sleeps; the idle timer uses an injected clock plus the executor's fake time.</li>
+</ul>
+</body></html>

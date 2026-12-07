@@ -1,0 +1,40 @@
+[package]
+name = "s3-commander-core"
+version = "2.0.0"
+description = "S3 Commander backend: vault, S3 client, transfers. No UI dependency."
+edition = "2024"
+
+[lib]
+name = "s3_commander_core"
+
+[features]
+# In-memory key store for sandbox runs of the app (debug builds only use it); core tests have it anyway.
+memory-key-store = []
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+argon2 = { version = "0.5", features = ["zeroize"] }
+chacha20poly1305 = "0.10"
+rand = "0.8"
+zeroize = "1.9.2"
+base64 = "0.22"
+thiserror = "2.0.21"
+url = "2"
+aws-sdk-s3 = "1.137.0"
+aws-credential-types = "1.2.14"
+aws-smithy-types = "1.5.0"
+aws-smithy-runtime-api = { version = "1.12.3", features = ["http-1x"] }
+aws-smithy-http-client = { version = "1.1.13", features = ["rustls-aws-lc"] }
+trash = "5.4.0"
+# OS keychain for the opt-in "remember on this device". Default features: Apple Keychain, Secret Service
+# over zbus (pure Rust, no system libdbus), Windows Credential Manager.
+keyring = "4.2"
+tokio = { version = "1.54.1", features = ["fs", "io-util", "rt", "sync", "time", "macros"] }
+
+[dev-dependencies]
+aws-smithy-mocks = "0.2.6"
+aws-sdk-s3 = { version = "1.137.0", features = ["test-util"] }
+tokio = { version = "1.54.1", features = ["rt", "macros"] }
+tempfile = "3.27.0"
+aws-smithy-http-client = { version = "1.1.13", features = ["test-util"] }

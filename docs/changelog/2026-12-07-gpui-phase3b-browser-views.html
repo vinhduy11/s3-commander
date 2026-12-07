@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>GPUI phase 3b: browser views</title>
+<style>body{font:15px/1.5 system-ui;max-width:860px;margin:2rem auto;padding:0 1rem}code{background:#eef;padding:0 3px}h2{margin-top:2rem}</style></head><body>
+<h1>GPUI rewrite, phase 3b: dual-pane browser views</h1>
+<h2>Specs</h2>
+<p>Port the look and behaviour of the React browser (browser_screen, file_panel, path_field, panel_splitter, column_resizer, context_menu_view, F-key bar, top bar) to GPUI views over the phase 3a <code>BrowseStore</code>: source selector, editable path field with recents, sortable headers with keyboard-operable resizers, virtualised rows, cursor and marks, keyboard and mouse selection (rubber band), splitter, context menu, F-key bar, reload triggers, load more/all, empty/loading/error states, Lock. File operations are not implemented: a documented trait with stubs.</p>
+<h2>Actions</h2>
+<ul>
+<li>New <code>crates/app/src/browser/</code>: pure rules with red-first tests (<code>keymap</code>, <code>geometry</code>, <code>panel_text</code>, <code>browser_ops</code>) and thin views (<code>browser_view</code>, <code>panel_view</code>, <code>chrome_view</code>, <code>popup</code>).</li>
+<li><code>BrowserActions</code> trait + <code>NotYetAvailable</code> stub (toast "X is not available yet") for F2 to F9, the +/- pattern dialog and Enter/double-click on a file.</li>
+<li><code>app_shell.rs</code>: browser entity kept across Manage profiles, profile switcher in the top bar, restore at unlock, <code>BrowseStore::lock</code> on Lock. <code>theme.rs</code>: <code>mark</code> and <code>cursor_off</code> tokens (contrast tests). <code>main.rs</code>: <code>S3C_DEV_DIRS</code> and <code>browser*</code> dev views (debug only).</li>
+<li>Store listener bridged to <code>cx.notify</code> through a channel; <code>tick</code> every 250 ms; <code>shutdown</code> on app quit; window-activation debounce reloads Local panels silently.</li>
+</ul>
+<h2>Tradeoffs</h2>
+<ul>
+<li>Rows handle their own mouse down (click count gives double click) instead of coordinate hit-testing; only the rubber band uses coordinates, taken from tracked bounds.</li>
+<li>Rubber-band auto-scroll runs on pointer movement, not on a timer: a stationary pointer at the edge does not keep scrolling.</li>
+<li>Popups (source list, recents, context menu, profile list) are deferred, window-positioned elements placed from the previous frame's bounds, so they are not clipped by the rounded panel; the context menu position is clamped with the 3a function from an estimated height.</li>
+<li>Resizers and the splitter take focus on click and handle arrow keys there; reaching them by Tab relies on the default focus traversal (unproven).</li>
+<li>Drag and drop between panels, OS file drop and the operation dialogs belong to phases 4 and 5.</li>
+</ul>
+</body></html>

@@ -1,18 +1,18 @@
 # Commands
 
-Tauri 2 + React + TypeScript + Vite (npm). Run from the repo root unless noted.
+Rust only (Cargo workspace: `crates/core`, `crates/app`). Run from the repo root. On macOS set `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` first (GPUI compiles Metal shaders; `xcrun --find metal` must resolve).
 
-- `npm install` — install frontend deps.
-- `npm run tauri dev` — run the desktop app with hot reload.
-- `npm run tauri build` — production bundle.
-- `npm run build` — `tsc` + `vite build` (frontend only, also the type-check).
-- `cd src-tauri && cargo check` — check the Rust side.
-- `cd src-tauri && cargo test` / `cargo test <name>` — Rust tests, all or a single one.
+- `cargo run -p s3-commander-app` — run the desktop app (debug build).
+- `cargo test --workspace` — all tests.
+- `cargo test -p s3-commander-core` — backend tests, including `AppState` transfer, delete, new folder and rename on tempdirs (the Trash is a fake; no network).
+- `cargo test -p s3-commander-app` — GPUI app tests, including the headless interaction tests (gpui `test-support` is a dev-dependency of `crates/app` only; windows are simulated, nothing opens on screen; the browser tests list the sandbox tempdirs, the unlock tests list the home folder read-only).
+- `cargo test <name>` — a single test.
+- `cargo check --release --workspace` — release check.
+- `cargo build --release -p s3-commander-app` — the release binary `target/release/s3-commander-app`. Bundle, DMG and the Windows zip: `docs/claude/deployment.md`.
+- `cargo test -p s3-commander-core -- --ignored real_keychain` — manual check against the real OS keychain of the machine running it (never run by `cargo test` or CI).
 
-- `npm test` — vitest (`vitest run`): panel store, navigation, operation targets and dialog flow tests, jsdom, backend mocked, no network.
+GPUI app screenshot runs (debug build, sandbox only): `S3C_DATA_DIR=<tempdir> S3C_DEV_MASTER_KEY=<key> S3C_DEV_VIEW=<view> S3C_DEV_DIRS='<left>;<right>' target/debug/s3-commander-app`, with `<view>` one of `profiles`, `form`, `settings`, `browser`, `browser-marks`, `browser-menu`, `browser-path`, `browser-source`, `ops-delete`, `ops-conflicts`, `ops-queue`, `ops-drag`, `viewer-json`, `viewer-csv`, `viewer-dirty-guard`, `presign-result`, `about` (`viewer-*` writes `config.json` and `orders.csv` into the left sandbox folder first; `S3C_DEV_THEME=dark` pins the theme; the `ops-*` views only draw: the delete confirm is shown, never confirmed). `examples/seed_demo.rs` creates the vault. Screenshots need an unlocked display. A release build ignores all `S3C_*` variables.
 
-Tauri commands added by step 3a (called from `src/ops/ops_api.ts`): `transfer_preview(profileId, request)`, `transfer_start(profileId, request, resolutions)` (returns a job id; replaced `transfer_execute`; also `transfer_cancel(jobId)`, `transfer_retry(jobId)`, `transfer_dismiss(jobId)`, `transfer_list()` from `src/queue/queue_api.ts`), `items_delete(profileId, location, items)`, `folder_create(profileId, location, name)`, `item_rename(profileId, location, item, newName)`.
+To start a release build without touching the real vault, point the home folder somewhere empty (macOS and Linux data folders come from `HOME`): `HOME=<empty dir> target/release/s3-commander-app`.
 
-No lint is configured yet. Tests are fully mocked or local (tempdirs); none connects to a real S3 endpoint, and local delete tests use a fake Trash, never the real one.
-
-Step 6b ("remember on this device"): Tauri commands `vault_unlock_remembered()` (launch only, returns a boolean), `remember_status()`, `remember_set(enabled)`, `remember_forget()` (called from `src/security/launch_unlock.ts` and `settings_store.ts`). `cd src-tauri && cargo test -- --ignored real_keychain` is a manual check against the real OS keychain of the machine running it (never run by `cargo test` or CI). Build, signing, Linux prerequisites and the CI commands: `docs/claude/deployment.md`.
+No lint is configured yet. Tests are fully mocked or local (tempdirs); none connects to a real S3 endpoint or GitHub, and local delete tests use a fake Trash, never the real one.

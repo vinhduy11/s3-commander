@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>GPUI phase 4a: file operations and transfer queue logic</title>
+<style>body{font:15px/1.5 system-ui;max-width:860px;margin:2rem auto;padding:0 1rem}h2{margin-top:1.6rem}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:2px 8px;text-align:left}</style></head><body>
+<h1>GPUI phase 4a: file operations and transfer queue logic</h1>
+<h2>Specs</h2>
+<ul><li>All logic, state and core commands for F2 rename, F5 copy, F6 move, F7 new folder, F8 delete, the select-by-pattern dialog, the transfer queue, in-app drag and drop and OS file drop, without GPUI views (phase 4b draws them).</li>
+<li>Ported from <code>src/ops</code>, <code>src/queue</code> and <code>src/browse/drag_drop*.ts</code>, <code>os_drop.ts</code>; every rule a vitest test encodes is a Rust test. Presign (phase 5) is not touched.</li>
+<li>A real <code>BrowserActions</code> replaces <code>NotYetAvailable</code> for F2, F5 to F8 and the pattern dialog; F3, F4, F9 stay "not available yet".</li>
+<li>Safety: delete, move and overwrite run only in tests, against tempdirs, a fake Trash and scripted fake backends; no real folder, no S3.</li></ul>
+<h2>Actions</h2>
+<ul><li>core <code>AppState</code>: <code>transfer_preview</code>, <code>transfer_start</code>, <code>transfer_cancel</code>, <code>transfer_retry</code>, <code>transfer_dismiss</code>, <code>transfer_list</code>, <code>items_delete</code> (+ <code>items_delete_with</code> for a fake Trash), <code>folder_create</code>, <code>item_rename</code>; <code>PlanSummary</code>, <code>RunReport</code>, <code>DeleteReport</code> derive <code>Clone</code>. 8 tests on tempdirs. <code>src-tauri/src/lib.rs</code> is left as is (removed in phase 6).</li>
+<li><code>crates/app/src/queue/</code>: <code>queue_logic</code> (reducer, 5 s speed window, ETA, status text, buttons per state), <code>queue_store</code>, <code>queue_events</code> (<code>JobEventConsumer</code>, panels refreshed once per finished state, seed from the backend), <code>queue_actions</code>, <code>job_row</code> (row model of <code>queue_panel.tsx</code>), <code>queue_api</code>.</li>
+<li><code>crates/app/src/ops/</code>: <code>ops_flow</code>, <code>ops_store</code> (<code>Dialog</code>, <code>OpsState</code>), <code>ops_api</code>, <code>ops_actions</code>, <code>drop_flow</code> (<code>handle_os_drop</code>), <code>pattern_dialog</code>, <code>panel_refresh</code>, <code>toast</code>, <code>spawner</code>, <code>observable</code>, <code>wiring</code> (<code>Ops</code>).</li>
+<li><code>crates/app/src/browse/</code>: <code>drop_locations</code>, <code>drag_drop_logic</code> (<code>HitMap</code>, <code>resolve_drop</code>), <code>drag_drop</code> (<code>DragController</code>), <code>os_drop</code>. Small test-support changes in <code>fake_api</code> and <code>app_state_api</code> (visibility).</li>
+<li>Every group was written red first (the new module did not compile, or the method did not exist), then green.</li></ul>
+<h2>Tradeoffs</h2>
+<ul><li><b>Stores are <code>Observable&lt;T&gt;</code> handles</b> (a mutex, a version, a listener) like <code>BrowseStore</code>, not GPUI entities: the flows are async and testable without a GPUI context. Cost: views read through closures or a snapshot.</li>
+<li><b>The flows return nothing UI-ish</b>: <code>DragController::pointer_up</code> returns a <code>DropAction</code>, <code>handle_os_drop</code> returns an optional toast text. The view decides what to do, so no flow depends on a toast or window.</li>
+<li><b>A <code>Spawner</code> seam</b> runs the detached tasks (F5 planning, panel refresh after a job); tests run them by hand in order, which keeps every test deterministic without sleeping.</li>
+<li><b>Hit test through registered rectangles</b> (<code>HitMap</code>) instead of the DOM; the splitter is simply never registered. <code>DragController</code> takes the state and the hit tester on each call rather than holding them.</li>
+<li><b>Clear finished</b> dismisses the finished jobs one after the other (the TS used <code>Promise.all</code>); the result is the same and no <code>futures</code> dependency is needed. There is no backend command to clear: it never existed.</li>
+<li><b>Toast</b> keeps the TS rule (the latest message replaces the old one, 3 s, 6 s for a failure) with an injected clock, and expires by <code>tick</code>/<code>current</code> instead of a timer.</li></ul>
+<h2>Not ported</h2>
+<ul><li><code>clipboard.ts</code> and its 3 tests (async Clipboard API with a DOM <code>execCommand</code> fallback): GPUI writes the clipboard itself (phase 4b/5 call it from the view).</li>
+<li>"Dialog keyboard" test of <code>ops_flow.test.tsx</code> (Escape, Enter on the rendered dialog) and <code>ops_dialogs.test.tsx</code> (the conflict dialog buttons): view tests, phase 4b. The rule behind them is available as <code>index + 1 &lt; conflicts.len()</code> (the "all" buttons only while more conflicts come).</li>
+<li>"the plan summary no longer carries too_large": a type-level fact in Rust (no such field).</li>
+<li>All of <code>queue_panel.test.tsx</code> that is DOM only (expand and collapse, Esc focus back, <code>aria-*</code>): view, phase 4b; its logic (buttons, actions, facts, failures) is in <code>queue_logic</code>, <code>queue_actions</code>, <code>job_row</code>.</li>
+<li>Event listeners of <code>drag_drop.ts</code> and <code>os_drop.ts</code> (<code>window.addEventListener</code>, <code>swallowNextClick</code> timer, <code>requestAnimationFrame</code>, <code>listenOsDrop</code> / Tauri webview): replaced by the controller's methods and <code>Release::swallow_click</code>; the wiring is phase 4b. <code>document.body.classList("dragging")</code> is <code>DragView::active</code>.</li>
+<li><code>attachQueueEvents</code> "unlisten on stop": the Tauri listeners do not exist; the consumer is handed to <code>AppShell::set_job_consumer</code>.</li>
+<li>Presign dialogs, <code>presign_flow</code>, <code>presign_logic</code>, the viewer: phase 5. <code>modal.tsx</code>, <code>ops_dialogs.tsx</code>: phase 4b.</li></ul>
+</body></html>

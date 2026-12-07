@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>GPUI restyle</title>
+<style>body{font:14px/1.5 system-ui,sans-serif;max-width:820px;margin:32px auto;padding:0 16px;color:#1b1d24}h2{margin-top:28px}code{background:#f2f3f6;padding:1px 4px;border-radius:4px}</style></head><body>
+<h1>GPUI restyle (2026-12-07)</h1>
+<h2>Specs</h2>
+<p>The GPUI app looked plain next to the Tauri/React UI. Goal: the same look from the decided design (<code>src/tokens.css</code>, <code>src/styles.css</code>, <code>src/icons.tsx</code>): tokens for light and dark following the OS, SVG icons, button variants, field/alert styles, card and popover shadow, centred unlock card, contrast at least 4.5:1, visible focus rings.</p>
+<h2>Actions</h2>
+<ul>
+<li><code>theme.rs</code>: palettes (light, dark), type/spacing/radius scales, mapping onto the gpui-component <code>Theme</code> (Input, Button, Checkbox colours, radii, font), <code>follow_system</code> re-applies on appearance change. <code>theme_tests.rs</code>: 13 text/background pairs in both modes at least 4.5:1, light and dark differ, every token equals the value in <code>tokens.css</code>.</li>
+<li><code>icons.rs</code> + <code>assets/icons/*.svg</code> (23 files): <code>Icon</code> enum, <code>Assets</code> source (also serves check, eye, eye-off for gpui-component), file-type mapping. Tests: every variant has a file and every file a variant.</li>
+<li><code>ui.rs</code>: buttons (secondary, primary, danger, ghost), alert/notice/caution, field error/warning/hint/label, card, panel, brand mark, segmented control, input on surface.</li>
+<li>Restyled: master key, unlocking card, profiles list, profile form (two-column, Transfer settings, import panel), settings popover (segmented auto-lock), header bar with Back/Settings/Lock.</li>
+<li><code>examples/seed_demo.rs</code>: sandbox vault with demo profiles for screenshots.</li>
+</ul>
+<h2>Tradeoffs</h2>
+<ul>
+<li>Colours are copied as Rust constants and a test compares them with <code>tokens.css</code>, instead of parsing the CSS at build time (simpler, still cannot drift silently).</li>
+<li>Icons are embedded with <code>include_str!</code> in a table instead of adding rust-embed (no new dependency).</li>
+<li>Visible field labels were kept (the React form uses placeholders only), for accessibility.</li>
+<li>Back/Settings/Lock stay in the shell header, not in the Profiles page head as in React.</li>
+<li>Not compared pixel for pixel against the Tauri app: the browser reference render was not available, comparison is against the CSS values.</li>
+</ul></body></html>

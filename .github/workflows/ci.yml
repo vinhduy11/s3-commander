@@ -19,49 +19,44 @@ jobs:
     name: Versions match
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - name: package.json, Cargo.toml and tauri.conf.json carry the same version
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The app crate and the core crate carry the same version
         run: |
-          package_version=$(jq -r .version package.json)
-          config_version=$(jq -r .version src-tauri/tauri.conf.json)
-          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -n 1)
-          echo "package.json=$package_version tauri.conf.json=$config_version Cargo.toml=$cargo_version"
-          test -n "$package_version" && test "$package_version" = "$config_version" && test "$package_version" = "$cargo_version"
+          app_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/app/Cargo.toml | head -n 1)
+          core_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/core/Cargo.toml | head -n 1)
+          echo "app=$app_version core=$core_version"
+          test -n "$app_version" && test "$app_version" = "$core_version"
 
-  test:
-    name: Test (${{ matrix.os }})
+  # The backend has no UI dependency, so it is tested on every OS, Linux included.
+  core:
+    name: Core tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, ubuntu-22.04, windows-latest]
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Linux system packages (Tauri 2 prerequisites)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file pkg-config libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch tip
         with:
-          node-version: 22
-          cache: npm
+          toolchain: 1.94.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo test --locked -p s3-commander-core
 
-      - run: npm ci
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
+  # The GPUI app is built for macOS (Metal) and Windows (DirectX) only: GPUI on Linux needs a long list of
+  # system libraries (wayland, xkbcommon, vulkan, x11) that nothing here ships for, so no Linux job runs it.
+  app:
+    name: App tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable branch tip
         with:
-          workspaces: src-tauri
-
-      - run: npm test
-      - run: npm run build
-      - name: cargo test
-        working-directory: src-tauri
-        run: cargo test
-      - name: cargo check
-        working-directory: src-tauri
-        run: cargo check
+          toolchain: 1.94.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - run: cargo test --locked -p s3-commander-app
+      - run: cargo check --locked --release -p s3-commander-app
